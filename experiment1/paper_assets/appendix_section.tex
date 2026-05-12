@@ -1,0 +1,185 @@
+% =====================================================================
+% Appendix section for the synthetic active learning experiment.
+% Paste this inside \appendix in your paper. Assumes the figs/ folder
+% from experiment1/paper_assets/ is copied to your Overleaf project root.
+% =====================================================================
+\section{Synthetic experiment: detailed sweeps}
+\label{app:synthetic-extra}
+
+This appendix expands the synthetic active-learning experiment of
+Section~\ref{sec:exp:synthetic}. Every configuration shares the main setup
+except for the indicated design axis, and every reported value is the mean
+$\pm$ one SEM across five seeds. All sweeps were executed by
+\texttt{experiment1/run\_all.py}; the per-config raw figures and CSVs live
+under \texttt{experiment1/results/}.
+
+% ---------------------------------------------------------------------
+\subsection{Master list of sweeps}
+\label{app:synthetic:master}
+\begin{itemize}
+    \item \textbf{A1 outlier fraction.} Fraction of outlier comparisons in the
+          acquisition pool $\in\{0,\,0.05,\,0.10,\,0.25,\,0.40,\,0.60\}$.
+    \item \textbf{A2 outlier scale.} Outlier-coordinate standard deviation
+          $\in\{0.5,\,1,\,2,\,4,\,8,\,16\}$, log scale.
+    \item \textbf{A3 dimensionality.} Total feature dimension and proportional
+          target/outlier dimensions $(d, d_T, d_O)\in\{(10,4,4),\,(30,10,10),\,(60,20,20),\,(100,30,30)\}$.
+    \item \textbf{A4a initial labeled size.} Number of labels in the initial
+          set $\in\{20,\,50,\,100,\,200,\,500\}$, with batch size fixed to $50$.
+    \item \textbf{A4b batch size.} Per-round acquisition batch size
+          $\in\{25,\,50,\,100\}$, with initial size fixed to $100$.
+    \item \textbf{A5 ridge.} Ridge regularization $\lambda\in\{0.1,\,0.3,\,1,\,3,\,10\}$, log scale.
+    \item \textbf{B2 target unlabeled sample size.} Number of unlabeled target
+          samples used to estimate $\widehat{\Sigma}_T$, $n_T\in\{50,\,200,\,1000,\,5000\}$, log scale.
+    \item \textbf{B3 $\widehat{\Sigma}_T$ misspecification.} The covariance
+          supplied to \textsc{TATA} is $(1-\alpha)\,\widehat{\Sigma}_T +
+          \alpha\,\widehat{\Sigma}_{\text{outlier}}$ with $\alpha\in\{0,\,0.25,\,0.5,\,0.75,\,1.0\}$.
+\end{itemize}
+
+% ---------------------------------------------------------------------
+\subsection{Headline sweeps (full panels)}
+\label{app:synthetic:headline-sweeps}
+The sweeps featured in Figure~\ref{fig:synth-sweeps-headline} of the main text
+are reproduced here with all four diagnostic metrics: target probability MAE,
+expected NLL, soft ECE, and target trace $\tr(H^{-1}\widehat{\Sigma}_T)$. The
+cumulative outlier-selection panel is included in the four-up grid so that
+the mechanism is also visible.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.92\linewidth]{figs/synth_appendix_A1}
+    \caption{Outlier fraction sweep (A1). At fraction $0$ all methods agree,
+    demonstrating that target-aware acquisition does not hurt when the
+    acquisition pool already aligns with the target distribution
+    (``no-harm''). As the outlier fraction grows, ADPO's cumulative outlier
+    selection rises in lock-step with the pool composition, while \textsc{TATA}'s
+    stays close to zero. The probability metrics and target trace of \textsc{TATA}
+    are flat with respect to the outlier fraction, whereas ADPO and
+    Uncertainty degrade.}
+    \label{fig:appendix-A1}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.92\linewidth]{figs/synth_appendix_A2}
+    \caption{Outlier scale sweep (A2). When outliers are weak (scale
+    $\le 1$) the contamination is mild and methods cluster together. When
+    outliers are strong (scale $\ge 4$), ADPO is increasingly pulled toward
+    them; \textsc{TATA} stays target-aligned and dominates the probability
+    metrics. The log $x$-axis emphasizes the regime change near scale $=4$.}
+    \label{fig:appendix-A2}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.92\linewidth]{figs/synth_appendix_A3}
+    \caption{Dimensionality sweep (A3). All four metrics degrade gracefully
+    as $d$ grows. \textsc{TATA} continues to attain the lowest target trace at
+    every $d$ and continues to beat ADPO on prob\_MAE and expected NLL. At
+    $d\ge 60$ the per-direction signal becomes weak enough that Random becomes
+    a tougher prob\_MAE baseline, although \textsc{TATA} still dominates target
+    trace.}
+    \label{fig:appendix-A3}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.92\linewidth]{figs/synth_appendix_B3}
+    \caption{$\widehat{\Sigma}_T$ misspecification sweep (B3). The covariance
+    supplied to \textsc{TATA} is interpolated from the true target second
+    moment ($\alpha=0$) to the outlier-distribution second moment ($\alpha=1$).
+    Methods other than \textsc{TATA} are insensitive to $\alpha$ and produce
+    horizontal lines. \textsc{TATA} degrades smoothly with $\alpha$ and at
+    $\alpha=1$ underperforms ADPO, which is the predicted failure mode: if
+    the supplied target covariance is wrong, the method preferentially
+    acquires what it has been told matters.}
+    \label{fig:appendix-B3}
+\end{figure}
+
+% ---------------------------------------------------------------------
+\subsection{Hyperparameter robustness}
+\label{app:synthetic:hparam}
+We confirm that the ordering of methods is preserved across reasonable
+choices of the ridge regularization (A5) and the number of unlabeled target
+samples used to estimate $\widehat{\Sigma}_T$ (B2).
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.92\linewidth]{figs/synth_sweeps_robustness}
+    \caption{Hyperparameter robustness summary. Final-round prob\_MAE (top)
+    and expected NLL (bottom) across ridge $\lambda$ (A5, left, log axis)
+    and $n_T$ (B2, right, log axis). \textsc{TATA} remains the best on both
+    metrics across both axes. The $\widehat{\Sigma}_T$ estimate is robust to
+    as few as $50$ unlabeled target samples in this setting.}
+    \label{fig:synth-sweeps-robustness}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.92\linewidth]{figs/synth_appendix_A5}
+    \caption{Ridge sweep (A5), full four-metric view. The ordering of
+    methods is preserved across two orders of magnitude in $\lambda$. Strong
+    ridge ($\lambda=10$) helps every method; \textsc{TATA} obtains the
+    largest absolute gain ($+37\%$ improvement over ADPO on prob\_MAE).}
+    \label{fig:appendix-A5}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.92\linewidth]{figs/synth_appendix_B2}
+    \caption{Target unlabeled pool size sweep (B2), full four-metric view.
+    \textsc{TATA}'s metrics are essentially flat in $n_T$ from $50$ to
+    $5000$, indicating that a small unlabeled target pool already gives a
+    good enough $\widehat{\Sigma}_T$ estimate for acquisition purposes.}
+    \label{fig:appendix-B2}
+\end{figure}
+
+% ---------------------------------------------------------------------
+\subsection{Budget regime}
+\label{app:synthetic:budget}
+We also verify that the method ordering is preserved across reasonable
+choices of the initial labeled set size (A4a) and the per-round batch size
+(A4b).
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.92\linewidth]{figs/synth_sweeps_budget}
+    \caption{Budget regime summary. Final-round prob\_MAE (top) and expected
+    NLL (bottom) across initial labeled set size (A4a, left) and per-round
+    batch size (A4b, right). \textsc{TATA} is the best on both metrics
+    across both axes; with a smaller initial set the absolute gain over
+    ADPO is larger because more of the labeling budget is allocated by the
+    acquisition rule.}
+    \label{fig:synth-sweeps-budget}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.92\linewidth]{figs/synth_appendix_A4a}
+    \caption{Initial labeled set size sweep (A4a), full four-metric view.}
+    \label{fig:appendix-A4a}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.92\linewidth]{figs/synth_appendix_A4b}
+    \caption{Per-round batch size sweep (A4b), full four-metric view.}
+    \label{fig:appendix-A4b}
+\end{figure}
+
+% ---------------------------------------------------------------------
+\subsection{Software and reproducibility}
+\label{app:synthetic:repro}
+The full synthetic experiment is reproduced by:
+\begin{verbatim}
+bash experiment1/run_all.sh
+\end{verbatim}
+which launches all $39$ configurations in parallel using process-level
+concurrency over configurations and joblib parallelism over the $5$ seeds of
+each configuration. Each configuration completes its $21$-round active
+learning run in roughly $7$~seconds on a single core; the entire suite
+completes in under one minute on a $64$-core CPU node, well within the
+budget of a single CI step. The aggregation step
+(\texttt{aggregate\_sweeps.py}) and the curated summary
+(\texttt{make\_summary.py}) re-render figures from the saved CSVs without
+touching the active learning loop, so figure-style changes do not require
+re-running the experiment.

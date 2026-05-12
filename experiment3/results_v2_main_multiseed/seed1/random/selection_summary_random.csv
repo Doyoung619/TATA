@@ -1,0 +1,2 @@
+method,seed,selected_count,selected_target_count,selected_target_ratio
+random,1,256,48,0.1875

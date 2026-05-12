@@ -1,0 +1,6 @@
+method,seed,selected_count,selected_target_count,selected_target_ratio
+tata,0,256,72,0.28125
+tata,1,256,81,0.31640625
+tata,2,256,80,0.3125
+tata,3,256,77,0.30078125
+tata,4,256,79,0.30859375

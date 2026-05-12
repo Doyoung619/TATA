@@ -1,0 +1,6 @@
+method,seed,selected_count,selected_target_count,selected_target_ratio
+dopt,0,128,26,0.203125
+dopt,1,128,29,0.2265625
+dopt,2,128,22,0.171875
+dopt,3,128,31,0.2421875
+dopt,4,128,28,0.21875

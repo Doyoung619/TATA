@@ -1,0 +1,4 @@
+method,seed,selected_count,selected_target_count,selected_target_ratio
+random,0,256,52,0.203125
+dopt,0,256,53,0.20703125
+tata,0,256,72,0.28125

@@ -1,0 +1,48 @@
+# =====================================================================
+# Python
+# =====================================================================
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+.env
+.venv/
+venv/
+
+# =====================================================================
+# OS / editor
+# =====================================================================
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# =====================================================================
+# Local runtime logs
+# =====================================================================
+_run_logs/
+
+# =====================================================================
+# Experiment 1: keep code + aggregated figures, drop raw per-config dumps
+# =====================================================================
+experiment1/results/sweeps/
+
+# =====================================================================
+# Experiment 2: keep code + final csv/figures, drop ST embedding cache
+# =====================================================================
+experiment2/cache/
+
+# =====================================================================
+# Experiment 3: keep code + per-method csv/log + aggregate figures.
+#   Drop: feature/embedding cache, LoRA adapters (regenerable, 9.4MB each),
+#   debug + intermediate result directories.
+# =====================================================================
+experiment3/cache/
+experiment3/debug_results/
+experiment3/results/
+experiment3/results_parallel/
+experiment3/results_fast_multiseed/
+# LoRA adapter weights — regenerable from code + selected_indices
+**/adapter/

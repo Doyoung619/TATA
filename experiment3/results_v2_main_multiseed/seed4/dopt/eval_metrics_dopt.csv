@@ -1,0 +1,2 @@
+method,seed,model_name,n_initial,n_selected,n_train,nll,brier,ece,accuracy,avg_margin,mean_pred_prob,selected_target_ratio
+dopt,4,HuggingFaceTB/SmolLM2-135M-Instruct,64,256,320,0.6788592551170298,0.24217066697552922,0.09313937931011121,0.5733333333333334,0.034333464380373095,0.5050068456307053,0.2265625

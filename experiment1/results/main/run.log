@@ -1,0 +1,6 @@
+$ /home/compu/miniforge3/envs/doyoung_env/bin/python /data1/doyoung/TATA/synthetic_tata_experiment.py --ece-bins 10 --x-acquired-max 1000 --n-jobs 5 --quiet --outdir /data1/doyoung/TATA/results/main --rounds 20
+
+
+Elapsed: 6.6s
+
+Done. Results saved to /data1/doyoung/TATA/results/main

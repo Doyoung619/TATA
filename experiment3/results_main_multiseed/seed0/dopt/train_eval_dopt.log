@@ -1,0 +1,20 @@
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+[cfg] {'model_name': 'HuggingFaceTB/SmolLM2-135M-Instruct', 'dataset_name': 'Anthropic/hh-rlhf', 'dataset_config': 'helpful-base', 'split': 'train', 'embedding_model': 'sentence-transformers/all-MiniLM-L6-v2', 'max_examples': 3000, 'n_acq': 600, 'n_target_unlabeled': 300, 'n_test': 300, 'target_acq_frac': 0.2, 'initial_size': 64, 'budget': 128, 'kmeans_k': 4, 'target_cluster': -1, 'pca_dim': 128, 'ridge': 1.0, 'beta_acq': 1.0, 'beta_dpo': 0.1, 'lora_r': 8, 'lora_alpha': 16, 'lora_dropout': 0.05, 'learning_rate': 5e-05, 'train_steps': 60, 'batch_size': 2, 'grad_accum': 4, 'max_length': 512, 'max_prompt_length': 256, 'seed': 0, 'outdir': PosixPath('experiment3/results_main_multiseed/seed0/dopt'), 'device': 'cuda', 'recompute_cache': False, 'debug': False, 'stage': 'train_eval', 'method': 'dopt', 'input_root': PosixPath('experiment3/results_main_multiseed/seed0/dopt')}
+[train_eval/dopt] device=cuda n_train=192 n_test=300
+Loading weights:   0%|          | 0/272 [00:00<?, ?it/s]Loading weights: 100%|██████████| 272/272 [00:00<00:00, 7498.84it/s]
+Loading weights:   0%|          | 0/272 [00:00<?, ?it/s]Loading weights: 100%|██████████| 272/272 [00:00<00:00, 35959.49it/s]
+[train/dopt] step 1/60  loss=0.6931
+[train/dopt] step 6/60  loss=0.6829
+[train/dopt] step 12/60  loss=0.6434
+[train/dopt] step 18/60  loss=0.6903
+[train/dopt] step 24/60  loss=0.6613
+[train/dopt] step 30/60  loss=0.6526
+[train/dopt] step 36/60  loss=0.6754
+[train/dopt] step 42/60  loss=0.6920
+[train/dopt] step 48/60  loss=0.6827
+[train/dopt] step 54/60  loss=0.5928
+[train/dopt] step 60/60  loss=0.7234
+[train/dopt] adapter saved to experiment3/results_main_multiseed/seed0/dopt/adapter
+[train_eval/dopt] done.
+method  seed                          model_name  n_initial  n_selected  n_train      nll    brier      ece  accuracy  avg_margin  mean_pred_prob  selected_target_ratio
+  dopt     0 HuggingFaceTB/SmolLM2-135M-Instruct         64         128      192 0.679652 0.243288 0.073271  0.593333    0.005901         0.50145               0.203125

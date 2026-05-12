@@ -1,0 +1,20 @@
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+[cfg] {'model_name': 'HuggingFaceTB/SmolLM2-135M-Instruct', 'dataset_name': 'Anthropic/hh-rlhf', 'dataset_config': 'helpful-base', 'split': 'train', 'embedding_model': 'sentence-transformers/all-MiniLM-L6-v2', 'max_examples': 3000, 'n_acq': 800, 'n_target_unlabeled': 300, 'n_test': 300, 'target_acq_frac': 0.2, 'initial_size': 64, 'budget': 256, 'kmeans_k': 4, 'target_cluster': -1, 'pca_dim': 128, 'ridge': 1.0, 'beta_acq': 1.0, 'beta_dpo': 0.1, 'lora_r': 8, 'lora_alpha': 16, 'lora_dropout': 0.05, 'learning_rate': 5e-05, 'train_steps': 200, 'batch_size': 2, 'grad_accum': 4, 'max_length': 512, 'max_prompt_length': 256, 'seed': 1, 'outdir': PosixPath('experiment3/results_v2_main_multiseed/seed1/random'), 'device': 'cuda', 'recompute_cache': False, 'debug': False, 'stage': 'train_eval', 'method': 'random', 'input_root': PosixPath('experiment3/results_v2_main_multiseed/seed1/random')}
+[train_eval/random] device=cuda n_train=320 n_test=300
+Loading weights:   0%|          | 0/272 [00:00<?, ?it/s]Loading weights: 100%|██████████| 272/272 [00:00<00:00, 8779.42it/s]
+Loading weights:   0%|          | 0/272 [00:00<?, ?it/s]Loading weights: 100%|██████████| 272/272 [00:00<00:00, 9163.83it/s]
+[train/random] step 1/200  loss=0.6931
+[train/random] step 20/200  loss=0.6957
+[train/random] step 40/200  loss=0.6710
+[train/random] step 60/200  loss=0.6760
+[train/random] step 80/200  loss=0.6657
+[train/random] step 100/200  loss=0.5814
+[train/random] step 120/200  loss=0.5568
+[train/random] step 140/200  loss=0.6746
+[train/random] step 160/200  loss=0.4222
+[train/random] step 180/200  loss=0.1671
+[train/random] step 200/200  loss=0.3990
+[train/random] adapter saved to experiment3/results_v2_main_multiseed/seed1/random/adapter
+[train_eval/random] done.
+method  seed                          model_name  n_initial  n_selected  n_train      nll    brier      ece  accuracy  avg_margin  mean_pred_prob  selected_target_ratio
+random     1 HuggingFaceTB/SmolLM2-135M-Instruct         64         256      320 0.654522 0.231246 0.043884  0.606667   -0.023315        0.494381                 0.1875

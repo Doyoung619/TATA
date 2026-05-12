@@ -1,0 +1,247 @@
+% =====================================================================
+% Experiments section for "TATA: Target-Aware Trace Acquisition for
+% Calibrated Active DPO". Paste this after the Theory section in the
+% main paper body.
+%
+% This file assumes a single top-level results directory of the form
+%
+%     <project root>/figs/...
+%     <project root>/tables/...
+%
+% as produced by `experiment1/paper_assets/`. Copy the `figs/` and
+% `tables/` folders into your Overleaf project, then \input this file.
+% =====================================================================
+\section{Experiments}
+\label{sec:experiments}
+
+We evaluate \textsc{TATA} on a controlled synthetic active learning task that
+isolates the mechanism by which target-aware acquisition diverges from
+D-optimal acquisition. The synthetic setting lets us control the contamination
+of the acquisition pool exactly, sweep the relevant design axes, and verify
+both the headline behavior of \textsc{TATA} and its predicted failure modes.
+The corresponding real-data preference experiments are reported in
+Section~XX (placeholder).
+
+% ---------------------------------------------------------------------
+\subsection{Synthetic active learning under outlier contamination}
+\label{sec:exp:synthetic}
+
+\paragraph{Purpose.}
+The synthetic experiment isolates the mechanism by which \textsc{TATA} differs
+from D-optimal active preference learning. The acquisition pool contains two
+kinds of comparisons. \emph{Target-like} comparisons carry signal in feature
+directions that determine the true preference probability. \emph{Outlier}
+comparisons carry energy in feature directions that are orthogonal to the true
+parameter and therefore irrelevant for predicting target-distribution
+preferences. A D-optimal rule \citep{kveton2025active} expands the information
+ellipsoid as fast as possible, so it preferentially selects outliers because
+they extend new feature directions. \textsc{TATA} weights the information
+geometry by the target second moment $\widehat{\Sigma}_T$, which has near-zero
+energy on outlier directions, and should therefore avoid them.
+
+\paragraph{Data generation.}
+We work in $\R^d$ with $d=30$. The first $d_T=10$ coordinates are
+\emph{target-relevant}, the last $d_O=10$ coordinates are \emph{outlier}
+directions, and the middle $10$ coordinates carry only background noise. The
+true parameter $\theta^\star\in\R^d$ is supported on the target-relevant
+coordinates: $\theta^\star_{1:d_T} \sim \mathcal{N}(0, I_{d_T})$ is normalized
+to unit norm and rescaled by $2$, while $\theta^\star_{d_T+1:d}=0$. This
+guarantees that the outlier coordinates carry no information about the true
+preference probability $p^\star(\phi)=\sigma(\theta^{\star\top}\phi)$.
+
+Comparisons are represented only by their feature vector $\phi\in\R^d$.
+Target-like comparisons are sampled as $\phi \sim \mathcal{N}(0,
+0.15^2 I_d)$ with an additive $\mathcal{N}(0, 1.0^2)$ contribution on the
+target-relevant coordinates. Outlier comparisons reverse the structure: they
+have the same background noise but receive a much stronger
+$\mathcal{N}(0, 4.0^2)$ contribution on the outlier coordinates. The
+acquisition pool of $N_{\text{pool}}=5000$ comparisons is a mixture of $75\%$
+target-like and $25\%$ outlier examples, randomly permuted. An unlabeled
+target pool of $N_T=5000$ target-only comparisons is used to estimate
+$\widehat{\Sigma}_T$; a held-out target test set of $5000$ target-only
+comparisons evaluates the learned model. Binary preference labels are drawn
+as $s \sim \mathrm{Bernoulli}(p^\star(\phi))$.
+
+\paragraph{Methods.}
+We compare five acquisition rules. All greedy rules share the current model,
+the same $w(z)$ values, and the same Sherman--Morrison schedule within a
+batch; they differ only in the scoring rule.
+\begin{itemize}
+\item \textbf{Random} samples the batch uniformly from the unlabeled pool.
+\item \textbf{Uncertainty} picks the top-$m$ candidates by logistic
+      uncertainty weight $w(z)=p(z)(1-p(z))$.
+\item \textbf{ADPO} \citep{kveton2025active} is the D-optimal active DPO
+      rule, greedy on $\Delta_{\text{D}}(z;H)=w(z)\,\phi(z)^{\top} H^{-1}\phi(z)$
+      with virtual Sherman--Morrison updates.
+\item \textbf{TATA\,($\I$)} is an ablation that replaces $\widehat{\Sigma}_T$
+      with the identity matrix in \eqref{eq:trace-acquisition-score}; it
+      isolates the contribution of the trace-form denominator from the
+      target-aware weighting.
+\item \textbf{TATA} is Algorithm~\ref{alg:TATA} with $\widehat{\Sigma}_T$
+      estimated from the unlabeled target pool.
+\end{itemize}
+
+\paragraph{Model and training.}
+We instantiate the preference model as $\ell_2$-regularized logistic
+regression with $\beta=1$, ridge $\lambda=1.0$, no intercept, and L-BFGS
+optimization for up to $1000$ iterations. This matches the last-layer
+linearization assumed by ADPO and gives fully analytic Sherman--Morrison
+updates. If the current labeled set is single-class, we fall back to
+$\hat\theta=0$.
+
+\paragraph{Active learning protocol.}
+Each method begins with the \emph{same} random initialization of $n_0=100$
+labeled comparisons drawn from the pool; this initial set is fixed per seed
+across methods so the comparison is paired. We run $T=20$ acquisition rounds
+with batch size $m=50$, so the number of \emph{acquired} comparisons
+(excluding the initialization) ranges from $0$ to $1000$. All curves report
+mean $\pm$ one standard error of the mean (SEM) over five seeds.
+
+\paragraph{Metrics.}
+We track six quantities every round.
+\textbf{prob\_MAE} is the target-distribution probability error
+$\mathbb{E}_{z\sim\text{target test}}|p_{\hat\theta}(z)-p^\star(z)|$.
+\textbf{Expected NLL} is the cross-entropy against the \emph{true} probability
+$p^\star$ (more stable than sampled NLL).
+\textbf{Soft ECE} is the expected calibration error using $10$ equal-width
+bins of $p_{\hat\theta}$ and weighted bin-wise
+$|\mathrm{mean}(p_{\hat\theta}) - \mathrm{mean}(p^\star)|$.
+\textbf{Target trace} is $\tr(H^{-1}\widehat{\Sigma}_T)$, the quantity
+\textsc{TATA} explicitly minimizes.
+\textbf{Selected outlier ratio} is the fraction of the current round's batch
+that came from the outlier mixture, and \textbf{cumulative outlier ratio} is
+the same fraction accumulated across all acquisitions.
+
+\paragraph{Main result.}
+Figure~\ref{fig:synth-main-headline} reports our two core probability
+metrics, target probability MAE and expected NLL, as a function of the number
+of \emph{acquired} labels. \textsc{TATA} reaches steady-state values of both
+metrics with roughly half as many labels as the next-best acquisition rule,
+and the gap is widest in the $50$ to $400$ acquired-label regime where active
+acquisition matters most. ADPO and Random end up close at large budgets but
+require substantially more labels to get there; the uncertainty heuristic
+plateaus much higher because it concentrates near the decision boundary
+regardless of which feature direction the boundary lies in.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{figs/synth_main_headline}
+    \caption{Synthetic experiment, main configuration. Target probability MAE
+    (left) and expected NLL (right) versus the number of \emph{acquired}
+    labels (excluding the initial $100$). Curves are mean over five seeds and
+    shading is one SEM. \textsc{TATA} converges with roughly half the labels
+    of ADPO or Random on both metrics.}
+    \label{fig:synth-main-headline}
+\end{figure}
+
+\paragraph{Mechanism.}
+Figure~\ref{fig:synth-main-full} expands all six tracked metrics. The
+bottom-middle panel reports, round by round, the fraction of each batch that
+consists of outlier comparisons. ADPO selects outliers at roughly half its
+batch every round, while \textsc{TATA} essentially never selects outliers.
+The cumulative panel (bottom-right) makes the consequence stark: after $1000$
+acquired labels, ADPO has spent more than half of its labeling budget on
+outliers, whereas \textsc{TATA} has spent under five percent. The target
+trace panel confirms that \textsc{TATA} achieves its design objective of
+minimizing $\tr(H^{-1}\widehat{\Sigma}_T)$, ending at $0.09$ compared to
+$0.13$ for ADPO and $0.18$ for Uncertainty.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{figs/synth_main_full}
+    \caption{Full six-metric view of the synthetic experiment in the main
+    configuration. Top row: target probability MAE, expected NLL, and soft
+    ECE (10 bins). Bottom row: target trace $\tr(H^{-1}\widehat{\Sigma}_T)$,
+    per-batch outlier selection ratio, and cumulative outlier selection ratio.
+    Shading is one SEM across five seeds. ADPO sustains roughly $50\%$
+    outlier selection per batch and ends with cumulative outlier ratio
+    $\approx 0.5$, while \textsc{TATA} stays near zero.}
+    \label{fig:synth-main-full}
+\end{figure}
+
+\paragraph{Headline numbers.}
+Table~\ref{tab:synth-main-final} reports the final-round (after $1000$
+acquired labels) values of all reported metrics.
+
+\begin{table}[t]
+    \centering
+    \small
+    \caption{Synthetic experiment, main configuration. Final-round (1000
+    acquired labels) values, mean $\pm$ SEM over five seeds. ``Outlier ratio''
+    is the cumulative outlier selection ratio.}
+    \label{tab:synth-main-final}
+    \input{tables/final_table_main}
+\end{table}
+
+\paragraph{Discussion.}
+The synthetic result formalizes the intuition that a D-optimal rule is greedy
+with respect to a property of the \emph{acquisition pool}, not with respect
+to a property of the \emph{deployment distribution}. When the acquisition
+pool contains directions that the target distribution does not use, D-optimal
+designs allocate budget to those directions because they enlarge the
+information ellipsoid; the labeled comparisons that result are uninformative
+about the preference probabilities the model will actually have to predict.
+\textsc{TATA}'s only structural change is to project the same information
+geometry onto the target distribution before scoring, which is enough to
+redirect the budget toward directions that materially affect target
+preference probabilities. The TATA\,($\I$) ablation confirms this
+attribution: replacing $\widehat{\Sigma}_T$ with $I$ recovers a trace-form
+score but loses target awareness, and the result interpolates between ADPO
+and \textsc{TATA}.
+
+\paragraph{Robustness across configurations.}
+The qualitative ordering is stable across a large family of perturbations to
+the synthetic setup. Figure~\ref{fig:synth-sweeps-headline} sweeps the
+outlier fraction (A1), the outlier strength scale (A2), the feature
+dimensionality (A3), and the $\widehat{\Sigma}_T$ misspecification level (B3);
+Appendix~\ref{app:synthetic-extra} contains the full per-panel breakdown and
+additional sweeps over the ridge regularization (A5), the target unlabeled
+sample size (B2), the initial labeled set size (A4a), and the per-round
+batch size (A4b). Three observations are worth highlighting in the main text.
+\begin{itemize}
+    \item \emph{No-harm at zero outlier fraction.} At outlier fraction $0$
+          (A1), \textsc{TATA} and ADPO are indistinguishable on probability
+          metrics. Target-aware weighting does not impose a cost when the
+          acquisition pool is already aligned with the target distribution.
+    \item \emph{Graceful degradation under covariance misspecification.} In
+          sweep B3, if $\widehat{\Sigma}_T$ is interpolated between the true
+          target second moment and the outlier-distribution second moment
+          with mixing parameter $\alpha\in[0,1]$, \textsc{TATA}'s probability
+          metrics degrade smoothly with $\alpha$. At $\alpha=1$, where
+          $\widehat{\Sigma}_T$ now \emph{points at} the outlier directions,
+          \textsc{TATA} actively prefers outliers and underperforms ADPO.
+          This is the predicted failure mode and is a useful diagnostic for
+          practitioners: the method behaves only as well as the supplied
+          target second moment.
+    \item \emph{High-dimensional regime.} Past $d=60$ with proportionally
+          larger target and outlier dimensions, per-direction signal weakens
+          and Random becomes a tougher baseline on prob\_MAE. \textsc{TATA}
+          still outperforms ADPO at every dimensionality and still attains
+          the lowest target trace, but the gain over Random saturates.
+\end{itemize}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{figs/synth_sweeps_headline}
+    \caption{Headline robustness sweeps. Each column varies one design axis
+    and reports the final-round target probability MAE (top) and expected NLL
+    (bottom) for all five methods, with shading equal to one SEM over five
+    seeds. Columns, left to right: outlier fraction (A1), outlier scale on
+    log axis (A2), feature dimensionality (A3), and $\widehat{\Sigma}_T$
+    misspecification level $\alpha$ (B3).}
+    \label{fig:synth-sweeps-headline}
+\end{figure}
+
+\paragraph{Reproducibility.}
+The synthetic experiment is implemented in pure NumPy and scikit-learn. The
+main runner is \texttt{experiment1/synthetic\_tata\_experiment.py}; the
+appendix sweeps and aggregation are orchestrated by
+\texttt{experiment1/run\_all.py}/\texttt{run\_all.sh}. With BLAS thread
+pinning and per-seed joblib parallelism, the full suite of $39$ configurations
+$\times 5$ seeds (i.e., $195$ active-learning runs of $21$ rounds each)
+completes in under one minute on a single $64$-core CPU node.
+
+% =====================================================================
+% End of synthetic-experiment subsection.
+% Real-data experiments go below as further subsections of \section{Experiments}.
+% =====================================================================

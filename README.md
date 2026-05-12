@@ -2,7 +2,7 @@
 
 Active acquisition for pairwise preference data under **target distribution shift**.
 TATA selects pairs that minimize the **target-weighted** posterior variance
-$\operatorname{tr}(H^{-1}\Sigma_T)$ rather than the unweighted determinant — i.e.
+$\text{tr}(H^{-1}\Sigma_T)$ rather than the unweighted determinant — i.e.
 D-optimality re-projected onto the distribution we actually care about.
 
 Three experiments validate the method from synthetic → real preferences →

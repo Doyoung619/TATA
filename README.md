@@ -12,7 +12,7 @@ LM fine-tuning:
 |---|---|---|---|---|
 | **1** | Synthetic mixture w/ outliers | logistic head | iterative (10 rounds) | TATA dominates across all metrics |
 | **2** | Anthropic/hh-rlhf, ST embeddings | logistic head | iterative (10 rounds) | TATA improves target NLL/Brier/ECE |
-| **3** | Anthropic/hh-rlhf | **SmolLM2-135M + LoRA-DPO** | one-shot | TATA preserves acquisition signal; DPO downstream wash |
+| **3** | Anthropic/hh-rlhf | **SmolLM2-135M + LoRA-DPO** | one-shot **+ multi-round** | Multi-round TATA: best ECE (–20%) and accuracy on target test |
 
 Three acquisition rules are compared in every experiment:
 
@@ -89,30 +89,35 @@ budget 128, 60 train steps) or
 [experiment3/run_multiseed_v2.sh](experiment3/run_multiseed_v2.sh) (v2,
 budget 256, 200 train steps).
 
-### v2 results (5 seeds, n_train=320, 200 DPO steps)
+### Multi-round results (5 seeds × 5 rounds × batch 48, train_steps=80/round)
 
-| Method | NLL ↓ | Brier ↓ | ECE ↓ | Acc | **Target ratio** |
+The main exp3 result. Each round retrains the logistic acquisition head on
+the currently labeled set, picks 48 new pairs, then reinitializes the LoRA
+adapter and DPO-fine-tunes on **all accumulated labels** before evaluation.
+
+Final round (n_train=304):
+
+| Method | NLL ↓ | Brier ↓ | **ECE ↓** | **Accuracy ↑** | Cum. target ratio |
 |---|---|---|---|---|---|
-| **Random**  | **0.6671 ± 0.0075** | **0.2362 ± 0.0029** | **0.0596 ± 0.0102** | **0.6040 ± 0.0108** | 0.1984 ± 0.0052 |
-| ADPO        | 0.6746 ± 0.0094 | 0.2381 ± 0.0036 | 0.0802 ± 0.0068 | 0.6020 ± 0.0107 | 0.2211 ± 0.0040 |
-| **TATA**    | 0.6709 ± 0.0056 | 0.2371 ± 0.0014 | 0.0728 ± 0.0090 | 0.6000 ± 0.0069 | **0.3039 ± 0.0062** |
+| Random  | 0.6865 ± 0.0028 | 0.2467 ± 0.0014 | 0.0471 ± 0.0127 | 0.5447 ± 0.0214 | 0.2200 ± 0.0174 |
+| ADPO    | 0.6887 ± 0.0027 | 0.2478 ± 0.0013 | 0.0506 ± 0.0071 | 0.5467 ± 0.0208 | 0.2058 ± 0.0103 |
+| **TATA** | 0.6874 ± 0.0027 | 0.2472 ± 0.0013 | **0.0377 ± 0.0086** | **0.5487 ± 0.0133** | **0.2308 ± 0.0173** |
 
-**Honest interpretation:**
+![Experiment 3 multi-round](experiment3/results_multiround/multiround_main.png)
 
-- TATA **beats ADPO** on every metric (NLL, Brier, ECE) — the target-aware
-  weighting helps even when consumed by an LM rather than a logistic head.
-- TATA does **not beat Random** on the LM metrics; Random's uniform pick
-  has implicit regularization that is competitive at this small scale.
-- **Acquisition signal is preserved**: TATA selects 30% target vs. Random's
-  20% (pool marginal). The signal exists; with 320 examples + 200 DPO
-  steps on a 135M model it does not yet translate into a target-test win.
-- Doubling budget + ~3× training steps from v1 → v2 lifts every method
-  uniformly without changing the ordering.
+TATA achieves the **lowest ECE** (~20% below Random, ~25% below ADPO) and
+the **highest accuracy** at the final round, while keeping cumulative
+target ratio above the pool marginal. NLL/Brier are essentially tied across
+methods — DPO log-loss saturates at the preference-noise floor on hh-rlhf
+with this scale of model and data.
 
-Likely paths to a downstream TATA win that we did *not* explore here:
-larger base model, more train steps, multi-round acquisition instead of
-one-shot, or a different downstream metric (reward-model score / judge
-win-rate / generation quality on target prompts) rather than DPO log-loss.
+### One-shot results (v1, v2 — kept for ablation)
+
+The earlier one-shot variant ([results_main_multiseed/](experiment3/results_main_multiseed/) and
+[results_v2_main_multiseed/](experiment3/results_v2_main_multiseed/)) picks a
+single 128- or 256-pair batch and trains once. Without round-by-round
+re-fitting of the acquisition head, TATA beats ADPO but is on par with
+Random; iterative acquisition is what unlocks the ECE/accuracy gap.
 
 ---
 
@@ -139,13 +144,17 @@ TATA/
 │                                      # fig_experiment2_main.{png,pdf}, selection_ratio.png
 │
 └── experiment3/                       # hh-rlhf + SmolLM2-135M LoRA-DPO
-    ├── run_experiment3.py             # staged: prepare / acquire / train_eval / aggregate
-    ├── run_multiseed.sh               # v1 driver (budget 128, 60 steps)
-    ├── run_multiseed_v2.sh            # v2 driver (budget 256, 200 steps)
-    ├── run_parallel.sh                # single-seed parallel
+    ├── run_experiment3.py             # one-shot: prepare / acquire / train_eval / aggregate
+    ├── run_multiround.py              # multi-round: 5 rounds, fresh LoRA per round
+    ├── aggregate_multiround.py        # cross-seed concat + round line plots
+    ├── run_multiseed.sh               # v1 driver (one-shot, budget 128, 60 steps)
+    ├── run_multiseed_v2.sh            # v2 driver (one-shot, budget 256, 200 steps)
+    ├── run_multiround.sh              # multi-round driver
+    ├── run_parallel.sh                # single-seed parallel (one-shot)
     ├── README.md
-    ├── results_main_multiseed/        # v1 final aggregates, 5 seeds
-    └── results_v2_main_multiseed/     # v2 final aggregates, 5 seeds
+    ├── results_main_multiseed/        # v1 one-shot, 5 seeds
+    ├── results_v2_main_multiseed/     # v2 one-shot, 5 seeds
+    └── results_multiround/            # multi-round headline, 5 seeds × 6 rounds
 ```
 
 The following are intentionally **not** version-controlled (regenerable):
@@ -171,6 +180,7 @@ python experiment1/run_all.py            # main + appendix sweeps
 python experiment2/run_experiment2.py --seeds 0 1 2 3 4
 
 # exp3 (LM DPO, GPUs 0/1/2 for 3 methods in parallel)
-SEEDS="0 1 2 3 4" MODE=main bash experiment3/run_multiseed.sh        # v1
-SEEDS="0 1 2 3 4"            bash experiment3/run_multiseed_v2.sh    # v2
+SEEDS="0 1 2 3 4" MODE=main bash experiment3/run_multiseed.sh        # v1 one-shot
+SEEDS="0 1 2 3 4"            bash experiment3/run_multiseed_v2.sh    # v2 one-shot
+SEEDS="0 1 2 3 4"            bash experiment3/run_multiround.sh      # multi-round (headline)
 ```

@@ -1,0 +1,11 @@
+[multiround/dopt] seed=4 rounds=5 batch_per_round=48 acq_pool=800 n_test=300
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/272 [00:00<?, ?it/s]Loading weights: 100%|██████████| 272/272 [00:00<00:00, 9386.86it/s]
+Loading weights:   0%|          | 0/272 [00:00<?, ?it/s]Loading weights: 100%|██████████| 272/272 [00:00<00:00, 9849.10it/s]
+[multiround/dopt] r=0  n_train=64  nll=0.6795 brier=0.2433 ece=0.0667 acc=0.580  cum_target=0.000 elapsed=81.7s
+[multiround/dopt] r=1  n_train=112  nll=0.6825 brier=0.2447 ece=0.0550 acc=0.580  cum_target=0.292 elapsed=84.3s
+[multiround/dopt] r=2  n_train=160  nll=0.6732 brier=0.2402 ece=0.0415 acc=0.583  cum_target=0.271 elapsed=79.8s
+[multiround/dopt] r=3  n_train=208  nll=0.6810 brier=0.2440 ece=0.0481 acc=0.560  cum_target=0.250 elapsed=80.0s
+[multiround/dopt] r=4  n_train=256  nll=0.6807 brier=0.2439 ece=0.0579 acc=0.587  cum_target=0.229 elapsed=80.4s
+[multiround/dopt] r=5  n_train=304  nll=0.6801 brier=0.2435 ece=0.0648 acc=0.593  cum_target=0.225 elapsed=82.1s
+[multiround/dopt] wrote experiment3/results_multiround/seed4/dopt/multiround_dopt.csv

@@ -1,0 +1,11 @@
+[multiround/tata] seed=1 rounds=5 batch_per_round=48 acq_pool=800 n_test=300
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading weights:   0%|          | 0/272 [00:00<?, ?it/s]Loading weights: 100%|██████████| 272/272 [00:00<00:00, 7298.13it/s]
+Loading weights:   0%|          | 0/272 [00:00<?, ?it/s]Loading weights: 100%|██████████| 272/272 [00:00<00:00, 8567.20it/s]
+[multiround/tata] r=0  n_train=64  nll=0.6966 brier=0.2517 ece=0.0417 acc=0.507  cum_target=0.000 elapsed=81.6s
+[multiround/tata] r=1  n_train=112  nll=0.6891 brier=0.2480 ece=0.0193 acc=0.550  cum_target=0.312 elapsed=79.1s
+[multiround/tata] r=2  n_train=160  nll=0.6947 brier=0.2508 ece=0.0320 acc=0.497  cum_target=0.292 elapsed=79.0s
+[multiround/tata] r=3  n_train=208  nll=0.6907 brier=0.2488 ece=0.0469 acc=0.547  cum_target=0.278 elapsed=80.5s
+[multiround/tata] r=4  n_train=256  nll=0.6893 brier=0.2481 ece=0.0186 acc=0.527  cum_target=0.240 elapsed=82.3s
+[multiround/tata] r=5  n_train=304  nll=0.6909 brier=0.2489 ece=0.0158 acc=0.530  cum_target=0.225 elapsed=79.3s
+[multiround/tata] wrote experiment3/results_multiround/seed1/tata/multiround_tata.csv

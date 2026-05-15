@@ -1,0 +1,13 @@
+\begin{tabular}{l l c c c c c}
+\toprule
+Setting & Method & MAE $\downarrow$ & $J_T(H_n)$ $\downarrow$ & Oracle bd & $\log\det H$ & Outlier ratio $\downarrow$ \\
+\midrule
+\multirow{3}{*}{Clean aligned} & Random & $0.0451 \pm 0.0023$ & $0.1734 \pm 0.0017$ & $0.5306 \pm 0.0266$ & $80.3954 \pm 0.2823$ & $0.0000 \pm 0.0000$ \\
+ & ADPO & $0.0424 \pm 0.0029$ & $0.1335 \pm 0.0027$ & $0.4872 \pm 0.0223$ & $94.1274 \pm 0.2375$ & $0.0000 \pm 0.0000$ \\
+ & \textbf{PC-DDAAL} & $0.0375 \pm 0.0020$ & $0.1211 \pm 0.0012$ & $0.4390 \pm 0.0182$ & $93.2049 \pm 0.2085$ & $0.0000 \pm 0.0000$ \\
+\midrule
+\multirow{3}{*}{Outlier mismatch} & Random & $0.0441 \pm 0.0027$ & $0.1357 \pm 0.0016$ & $0.4961 \pm 0.0224$ & $133.4529 \pm 0.2597$ & $0.2511 \pm 0.0032$ \\
+ & ADPO & $0.0359 \pm 0.0023$ & $0.1287 \pm 0.0029$ & $0.4731 \pm 0.0205$ & $149.5481 \pm 0.1335$ & $0.5091 \pm 0.0017$ \\
+ & \textbf{PC-DDAAL} & $0.0339 \pm 0.0013$ & $0.0899 \pm 0.0006$ & $0.4312 \pm 0.0124$ & $126.9130 \pm 0.4470$ & $0.0438 \pm 0.0013$ \\
+\bottomrule
+\end{tabular}

@@ -1,0 +1,149 @@
+% =====================================================================
+% Appendix: experimental detail for "Preference Calibration for DPO via
+% Distribution-Aware Active Learning" (PC-DDAAL).
+%
+% Drop-in appendix block. Assumes that the folders
+%
+%     appendix_figure/figs/
+%     appendix_figure/tables/    (currently unused — appendix is figure-driven)
+%     main_figure/tables/        (for the bound-verification appendix table reuse)
+%
+% have been copied into the Overleaf project root.
+% =====================================================================
+
+\section{Synthetic active DPO: detailed sweeps and ablations}
+\label{app:exp:synthetic-sweeps}
+
+This appendix expands Section~\ref{sec:exp:synthetic}. Every configuration shares the main setup except for the indicated design axis, and every reported value is the mean $\pm$ one SEM across five seeds. All sweeps were executed by the same runner and aggregator as the main experiment; per-config raw figures and CSVs are released with the code.
+
+\subsection{Master list of sweeps}
+\label{app:exp:synthetic-sweep-list}
+
+\begin{itemize}
+\item \textbf{A1 outlier fraction.} Fraction of outlier comparisons in the acquisition pool $\in\{0, 0.05, 0.10, 0.25, 0.40, 0.60\}$.
+\item \textbf{A2 outlier scale.} Outlier-coordinate standard deviation $\in\{0.5, 1, 2, 4, 8, 16\}$, log scale.
+\item \textbf{A3 dimensionality.} Total feature dimension and proportional target/outlier dimensions $(d, d_T, d_O) \in \{(10,4,4),(30,10,10),(60,20,20),(100,30,30)\}$.
+\item \textbf{A4a initial labeled size.} Number of labels in the initial set $\in\{20, 50, 100, 200, 500\}$, with batch size fixed to $50$.
+\item \textbf{A4b batch size.} Per-round acquisition batch size $\in\{25, 50, 100\}$, with initial size fixed to $100$.
+\item \textbf{A5 ridge.} Ridge regularization $\lambda\in\{0.1, 0.3, 1, 3, 10\}$, log scale.
+\item \textbf{B2 target unlabeled sample size.} Number of unlabeled target samples used to estimate $\widehat\Sigma_T$, $n_T\in\{50, 200, 1000, 5000\}$, log scale.
+\item \textbf{B3 $\widehat\Sigma_T$ misspecification.} The covariance supplied to \textsc{PC-DDAAL} is $(1-\alpha)\widehat\Sigma_T + \alpha\widehat\Sigma_\mathrm{outlier}$ with $\alpha\in\{0, 0.25, 0.5, 0.75, 1.0\}$.
+\end{itemize}
+
+\subsection{Headline sweeps (full four-metric panels)}
+\label{app:exp:synthetic-headline}
+
+The four sweeps we surface in the main text (A1, A2, A3, B3) are reproduced here with all four diagnostic metrics: target probability MAE, soft ECE, target trace $\mathrm{tr}(H^{-1}\widehat\Sigma_T)$, and cumulative outlier-selection ratio. Showing the cumulative outlier ratio together with the calibration metrics makes the mechanism visible in the same panel as its consequence.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.98\textwidth]{appendix_figure/figs/fig_sweep_A1_outlier_frac.pdf}
+  \caption{Outlier fraction sweep (A1). At fraction $0$ all methods agree, demonstrating that target-aware acquisition does not hurt when the acquisition pool already aligns with the target distribution (``no-harm''). As the outlier fraction grows, ADPO's cumulative outlier selection rises in lockstep with the pool composition, while \textsc{PC-DDAAL}'s stays close to zero. The probability metrics and target trace of \textsc{PC-DDAAL} are flat with respect to the outlier fraction, whereas ADPO and Uncertainty degrade.}
+  \label{fig:app:sweep-A1}
+\end{figure}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.98\textwidth]{appendix_figure/figs/fig_sweep_A2_outlier_scale.pdf}
+  \caption{Outlier scale sweep (A2). When outliers are weak (scale $\le 1$) the contamination is mild and methods cluster together. When outliers are strong (scale $\ge 4$), ADPO is increasingly pulled toward them; \textsc{PC-DDAAL} stays target-aligned and dominates the probability metrics. The log $x$-axis emphasizes the regime change near scale $=4$.}
+  \label{fig:app:sweep-A2}
+\end{figure}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.98\textwidth]{appendix_figure/figs/fig_sweep_A3_dimensionality.pdf}
+  \caption{Dimensionality sweep (A3). All four metrics degrade gracefully as $d$ grows. \textsc{PC-DDAAL} continues to attain the lowest target trace at every $d$ and continues to beat ADPO on prob\_MAE and expected NLL. At $d\ge 60$ the per-direction signal becomes weak enough that Random becomes a tougher prob\_MAE baseline, although \textsc{PC-DDAAL} still dominates target trace.}
+  \label{fig:app:sweep-A3}
+\end{figure}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.98\textwidth]{appendix_figure/figs/fig_sweep_B3_sigma_T_mis.pdf}
+  \caption{$\widehat\Sigma_T$ misspecification sweep (B3). The covariance supplied to \textsc{PC-DDAAL} is interpolated from the true target second moment ($\alpha=0$) to the outlier-distribution second moment ($\alpha=1$). Methods other than \textsc{PC-DDAAL} are insensitive to $\alpha$ and produce horizontal lines. \textsc{PC-DDAAL} degrades smoothly with $\alpha$ and at $\alpha=1$ underperforms ADPO, which is the predicted failure mode: if the supplied target covariance is wrong, the method preferentially acquires what it has been told matters.}
+  \label{fig:app:sweep-B3}
+\end{figure}
+
+\subsection{Hyperparameter robustness}
+\label{app:exp:synthetic-hyper}
+
+We confirm that the ordering of methods is preserved across reasonable choices of the ridge regularization (A5) and the number of unlabeled target samples used to estimate $\widehat\Sigma_T$ (B2). The latter is operationally important: it tells the practitioner how large the unlabeled target pool needs to be for \textsc{PC-DDAAL} to recover its synthetic-experiment performance.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.98\textwidth]{appendix_figure/figs/fig_sweep_A5_ridge.pdf}
+  \caption{Ridge sweep (A5), full four-metric view. The ordering of methods is preserved across two orders of magnitude in $\lambda$. Strong ridge ($\lambda=10$) helps every method; \textsc{PC-DDAAL} obtains the largest absolute gain ($+37\%$ improvement over ADPO on prob\_MAE).}
+  \label{fig:app:sweep-A5}
+\end{figure}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.98\textwidth]{appendix_figure/figs/fig_sweep_B2_sigma_T_samples.pdf}
+  \caption{Target unlabeled pool size sweep (B2), full four-metric view. \textsc{PC-DDAAL}'s metrics are essentially flat in $n_T$ from $50$ to $5000$, indicating that a small unlabeled target pool already gives a good enough $\widehat\Sigma_T$ estimate for acquisition purposes.}
+  \label{fig:app:sweep-B2}
+\end{figure}
+
+\subsection{Budget regime}
+\label{app:exp:synthetic-budget}
+
+We also verify that the method ordering is preserved across reasonable choices of the initial labeled set size (A4a) and the per-round batch size (A4b). The initial-size sweep is informative: with a smaller initial set more of the labeling budget is allocated by the acquisition rule, and the absolute gain of \textsc{PC-DDAAL} over ADPO grows accordingly.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.98\textwidth]{appendix_figure/figs/fig_sweep_A4a_initial_size.pdf}
+  \caption{Initial labeled set size sweep (A4a), full four-metric view. \textsc{PC-DDAAL} dominates at every initial size; the absolute gap to ADPO grows as the initial size shrinks, because more of the labeling budget is then allocated by the acquisition rule.}
+  \label{fig:app:sweep-A4a}
+\end{figure}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.98\textwidth]{appendix_figure/figs/fig_sweep_A4b_batch_size.pdf}
+  \caption{Per-round batch size sweep (A4b), full four-metric view. The ordering is robust across batch sizes $25$, $50$, and $100$.}
+  \label{fig:app:sweep-A4b}
+\end{figure}
+
+\subsection{Software and reproducibility}
+\label{app:exp:synthetic-repro}
+
+The full synthetic experiment is implemented in pure NumPy and scikit-learn and is reproduced by a single shell entry point that launches all $39$ configurations in parallel using process-level concurrency over configurations and joblib parallelism over the $5$ seeds of each configuration. Each configuration completes its $21$-round active learning run in roughly $7$ seconds on a single core; the entire suite (195 active-learning trajectories) completes in under one minute on a $64$-core CPU node, well within the budget of a single CI step. The aggregation and curated-summary scripts re-render figures from the saved CSVs without touching the active-learning loop, so figure-style changes do not require re-running the experiment.
+
+\section{Bound verification: additional diagnostics}
+\label{app:exp:bound}
+
+\paragraph{Outlier-mismatch panel.} Section~\ref{sec:exp:bound} reports bound tightness in the clean-aligned setting; Figure~\ref{fig:app:exp1b-outlier} additionally compares Random / ADPO / \textsc{PC-DDAAL} under outlier mismatch on four diagnostics: target probability MAE, target trace $J_T(H_n)$, $\log\det H_n$, and cumulative outlier acquisition ratio. The two-panel comparison of $J_T(H_n)$ and $\log\det H_n$ visualizes the determinant--trace mismatch directly: ADPO grows $\log\det H_n$ more aggressively than \textsc{PC-DDAAL}, but \textsc{PC-DDAAL} achieves a strictly smaller $J_T(H_n)$ because it does not spend budget on outlier-direction eigenvalues that have $\widehat\Sigma_T$-weight $\approx 0$.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\textwidth]{appendix_figure/figs/fig_exp1b_outlier_comparison.pdf}
+  \caption{Bound verification under outlier mismatch (Section~\ref{sec:exp:bound} appendix). \textsc{PC-DDAAL} attains the lowest target probability MAE and the lowest $J_T(H_n)$ \emph{despite} a smaller $\log\det H_n$, while spending essentially zero acquisitions on outlier directions.}
+  \label{fig:app:exp1b-outlier}
+\end{figure}
+
+\section{Real preference data with frozen embeddings: target-cluster acquisition}
+\label{app:exp:hh-frozen}
+
+The main-text Figure~\ref{fig:exp2-hh} reports the calibration metrics on the target slice. Figure~\ref{fig:app:exp2-target} adds the underlying mechanism panel: the cumulative fraction of acquired examples that came from the target cluster, plotted against the number of labels.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.7\textwidth]{appendix_figure/figs/fig_exp2_target_selection.pdf}
+  \caption{\texttt{hh-rlhf} (frozen embeddings): cumulative fraction of acquired examples that came from the target cluster. Random matches the acquisition-pool marginal ($20\%$). ADPO is essentially indistinguishable from Random on this axis. \textsc{PC-DDAAL} climbs to $\sim$32\% by the end of training, which is the mechanism behind its calibration gain in Figure~\ref{fig:exp2-hh}.}
+  \label{fig:app:exp2-target}
+\end{figure}
+
+\paragraph{Pipeline detail.} The encoded pair feature is $\phi=\mathrm{emb}_\mathrm{chosen}-\mathrm{emb}_\mathrm{rejected}$, projected by PCA to $128$ dims and L2-normalized. The pair representation $\tfrac{1}{2}(\mathrm{emb}_\mathrm{chosen}+\mathrm{emb}_\mathrm{rejected})$ is KMeans-clustered with $k{=}4$, and the largest cluster defines the target distribution $\mathcal{D}_T$. The unlabeled target pool used to estimate $\widehat\Sigma_T$ is drawn from the target cluster only ($n_T{=}1000$). The acquisition pool is mixed at $20\%$ target / $80\%$ non-target ($N_\mathrm{pool}=8000$), so Random matches the acquisition marginal but \textsc{PC-DDAAL} should preferentially recover the target slice. We run $10$ rounds with batch size $100$ starting from $100$ initial labels, three seeds, evaluation on $1000$ held-out target-cluster examples. Embeddings are cached on disk so repeat runs reuse the one-time encoding pass.
+
+\section{LLM fine-tuning: protocol and zoomed comparison}
+\label{app:exp:hh-llm}
+
+\paragraph{Protocol.} We fine-tune \texttt{HuggingFaceTB/SmolLM2-135M-Instruct} with LoRA-DPO on the same \texttt{hh-rlhf} target slice as Appendix~\ref{app:exp:hh-frozen}. The LoRA configuration uses rank $r{=}8$ on the attention $q$/$k$/$v$/$o$ projections and the MLP up/down/gate projections; base model weights are frozen. Each acquisition round resets the LoRA adapter to its initial state and runs $80$ DPO training steps over the cumulative labeled set with DPO temperature $\beta=0.2$, AdamW at learning rate $1\mathrm{e}{-6}$, micro-batch $8$ with gradient accumulation $8$ (effective batch $64$). Acquisitions use the same sentence-transformer feature ($\mathrm{emb}_\mathrm{chosen}-\mathrm{emb}_\mathrm{rejected}$, PCA to $128$ dims, L2-normalized) as Appendix~\ref{app:exp:hh-frozen}, and $\widehat\Sigma_T$ is re-estimated each round from a held-out target-prompt pool encoded the same way. Five rounds, batch size $48$, total $304$ acquired labels, five seeds, three GPUs in parallel per seed (one per method). Evaluation is the chosen-vs-rejected preference judgement induced by the policy on a held-out target-test pool, scored with NLL, Brier, ECE, and Accuracy.
+
+\paragraph{Zoomed comparison.} Figure~\ref{fig:app:exp3-zoom} reports the final-round ECE and Accuracy bars on a truncated $y$-axis so the differences between methods are visible. \textsc{PC-DDAAL} reduces ECE by $20\%$ vs.\ Random and $25\%$ vs.\ ADPO and gains $+0.40$ percentage points of accuracy over Random, while NLL and Brier are statistically indistinguishable across methods at this label budget. The ranking matches the frozen-embedding setting in Section~\ref{sec:exp:hh-frozen}.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.85\textwidth]{appendix_figure/figs/fig_exp3_multiround_zoom.pdf}
+  \caption{LLM fine-tuning, final-round ECE (left) and Accuracy (right) bars on a truncated $y$-axis. \textsc{PC-DDAAL} reduces ECE by $20\%$ vs.\ Random and $25\%$ vs.\ ADPO with no loss of accuracy.}
+  \label{fig:app:exp3-zoom}
+\end{figure}
+
+\paragraph{Notes on the small-budget regime.} The total acquisition budget here ($304$ labels across $5$ rounds) is deliberately small, both because LoRA-DPO updates are inexpensive and because the per-round budget matches what one might realistically annotate between training rounds in a deployment loop. NLL and Brier are noisier than ECE/Accuracy at this scale because they sum a per-example log-loss over the entire test set; ECE bins the predictions and Accuracy collapses to a 0/1 outcome, both of which average out single-example variance. We therefore read the experiment as confirming that the calibration gap survives end-to-end LoRA-DPO training, not as a precision claim about NLL or Brier at this budget.

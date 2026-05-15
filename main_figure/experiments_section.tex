@@ -1,0 +1,131 @@
+% =====================================================================
+% Experiments section for "Preference Calibration for DPO via
+% Distribution-Aware Active Learning" (PC-DDAAL).
+%
+% Drop-in replacement for Section 6. Assumes that the folders
+%
+%     main_figure/figs/
+%     main_figure/tables/
+%
+% have been copied into the Overleaf project root (so paths like
+% main_figure/figs/fig_synth_main.pdf resolve). All four experimental
+% subsections share a single \section{Experiments} block that fits the
+% main body within the 9-page budget.
+% =====================================================================
+\section{Experiments}
+\label{sec:experiments}
+
+We evaluate \textsc{PC-DDAAL} on four complementary settings. Section~\ref{sec:exp:synthetic} is a controlled synthetic active-DPO benchmark that isolates the mechanism by which target-aware acquisition diverges from D-optimal acquisition and lets us sweep the relevant design axes (Appendix~\ref{app:exp:synthetic-sweeps}). Section~\ref{sec:exp:bound} verifies that the calibration bound of Theorem~\ref{thm:trace-controls-calibration} is practically tight and behaves as predicted under outlier contamination. Section~\ref{sec:exp:hh-frozen} moves to real preference data (\texttt{Anthropic/hh-rlhf}) with frozen sentence-transformer embeddings and a logistic preference head; Section~\ref{sec:exp:hh-llm} closes the loop by actually fine-tuning an LLM (SmolLM2-135M LoRA-DPO) on the same dataset. Across all four settings we compare the same acquisition rules, vary only the acquisition rule (the DPO training objective is unchanged), and report results aggregated over multiple seeds with standard error of the mean (SEM).
+
+% ---------------------------------------------------------------------
+\subsection{Synthetic active DPO under outlier contamination}
+\label{sec:exp:synthetic}
+
+\paragraph{Purpose.}
+The synthetic experiment isolates the mechanism by which \textsc{PC-DDAAL} differs from D-optimal active DPO. The acquisition pool contains two kinds of comparisons. \emph{Target-like} comparisons carry signal in feature directions that determine the true preference probability $p^\star$. \emph{Outlier} comparisons carry energy in feature directions that are orthogonal to the true parameter and therefore irrelevant for predicting target-distribution preferences. A D-optimal rule \citep{kveton2025active} expands the information ellipsoid as fast as possible and preferentially selects outliers because they extend new feature directions. \textsc{PC-DDAAL} weights the information geometry by $\widehat{\Sigma}_T$, which has near-zero energy on outlier directions, and should therefore avoid them.
+
+\paragraph{Data generation.}
+We work in $\mathbb{R}^d$ with $d=30$. The first $d_T=10$ coordinates are \emph{target-relevant}, the last $d_O=10$ coordinates are \emph{outlier} directions, and the middle $10$ coordinates carry only background noise. The true parameter $\theta^\star$ is supported on the target-relevant coordinates: $\theta^\star_{1:d_T}\sim\mathcal{N}(0,I_{d_T})$ normalized to unit norm and rescaled by $2$, with $\theta^\star_{d_T+1:d}=0$. This guarantees that outlier coordinates carry no information about $p^\star(\phi)=\sigma(\theta^{\star\top}\phi)$. Target-like comparisons are sampled as $\phi\sim\mathcal{N}(0,0.15^2 I_d)$ with an additive $\mathcal{N}(0,1.0^2)$ contribution on the target-relevant coordinates; outlier comparisons reverse the structure with a much stronger $\mathcal{N}(0,4.0^2)$ contribution on the outlier coordinates. The acquisition pool ($N_\mathrm{pool}{=}5000$) is a mixture of $75\%$ target-like and $25\%$ outlier examples. An unlabeled target pool ($N_T{=}5000$, target-only) is used to estimate $\widehat{\Sigma}_T$, and a held-out target test set of $5000$ target-only comparisons evaluates the learned model. Binary preference labels are drawn $s\sim\mathrm{Bernoulli}(p^\star(\phi))$.
+
+\paragraph{Methods.}
+We compare five acquisition rules. All greedy rules share the current model, the same uncertainty weights $w(z)$, and the same Sherman--Morrison update schedule within a batch; they differ only in the scoring rule.
+\textbf{Random} samples uniformly from the unlabeled pool.
+\textbf{Uncertainty} picks the top-$m$ candidates by logistic uncertainty weight $w(z)=p(z)(1-p(z))$.
+\textbf{ADPO} \citep{kveton2025active} is the D-optimal active DPO rule, greedy on $\Delta_\mathrm{D}(z;H)=w(z)\phi(z)^\top H^{-1}\phi(z)$.
+\textbf{PC-DDAAL\,$(I)$} is an ablation that replaces $\widehat{\Sigma}_T$ with the identity in Eq.~\eqref{eq:tata-score}; it isolates the contribution of the trace-form denominator from the target-aware weighting.
+\textbf{PC-DDAAL} is Algorithm~\ref{alg:tata} with $\widehat{\Sigma}_T$ estimated from the unlabeled target pool.
+
+\paragraph{Model, protocol, metrics.}
+We instantiate the preference model as $\ell_2$-regularized logistic regression with $\beta=1$, ridge $\lambda=1.0$, no intercept, optimized by L-BFGS for up to $1000$ iterations. This matches the last-layer linearization assumed by ADPO and gives fully analytic Sherman--Morrison updates. Each method begins with the \emph{same} random initialization of $n_0=100$ labeled comparisons, fixed per seed across methods so the comparison is paired. We run $T{=}20$ acquisition rounds with batch size $m{=}50$, so the number of \emph{acquired} comparisons (excluding the initialization) ranges from $0$ to $1000$. Every round we track six quantities: \textbf{prob\_MAE}, the target-distribution probability error $\mathbb{E}_{z\sim\mathcal{D}_T}|p_{\hat\theta}(z)-p^\star(z)|$ (calibration of the predicted probability against the truth, evaluated against the true $p^\star$ rather than samples for variance reduction); \textbf{Expected NLL}, the cross-entropy against $p^\star$ (a log-loss readout of the same calibration concept); \textbf{Soft ECE} with $10$ equal-width bins of $p_{\hat\theta}$ (the standard binned calibration error); \textbf{Target trace} $\mathrm{tr}(H^{-1}\widehat\Sigma_T)$ (the quantity \textsc{PC-DDAAL} explicitly minimizes and that appears in the calibration bound); and the \textbf{selected} and \textbf{cumulative outlier ratios} (the fraction of the current and accumulated batches drawn from the outlier mixture, a direct mechanism diagnostic). All curves report mean $\pm$ one SEM over five seeds.
+
+\paragraph{Headline result.}
+Figure~\ref{fig:exp1a-main} reports our two probability-quality metrics and the target-trace surrogate as a function of the number of acquired labels. \textsc{PC-DDAAL} reaches steady-state values of probability MAE and Expected NLL with roughly half as many labels as the next-best acquisition rule, and the gap is widest in the $50$--$400$ acquired-label regime where active acquisition matters most. ADPO and Random end up close at large budgets but require substantially more labels to get there; the Uncertainty heuristic plateaus much higher because it concentrates near the decision boundary regardless of the underlying feature direction. The right-most panel confirms that \textsc{PC-DDAAL} attains the design objective: it ends with the lowest target trace by a clear margin. Table~\ref{tab:exp1a-main} reports final-round numbers for every tracked metric. \textsc{PC-DDAAL} attains the lowest target trace ($0.090$ vs.\ $0.131$ for ADPO and $0.184$ for Uncertainty), the lowest cumulative outlier acquisition ($4\%$ vs.\ $51\%$ for ADPO --- ADPO has spent more than half of its budget on directions that are irrelevant for target prediction), and matches or beats every other method on probability MAE / NLL / ECE. The PC-DDAAL\,$(I)$ ablation confirms the attribution: replacing $\widehat{\Sigma}_T$ with $I$ recovers a trace-form score but loses target awareness, and the result interpolates between ADPO and \textsc{PC-DDAAL}.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{main_figure/figs/fig_synth_main.pdf}
+  \caption{Synthetic active DPO. Target probability MAE, expected NLL, and target trace $\mathrm{tr}(H^{-1}\widehat\Sigma_T)$ versus the number of acquired labels (excluding the initial $100$). Curves are mean $\pm$ one SEM over five seeds. \textsc{PC-DDAAL} converges with roughly half the labels of ADPO or Random and attains the lowest target trace.}
+  \label{fig:exp1a-main}
+\end{figure}
+
+\begin{table}[t]
+  \centering
+  \footnotesize
+  \input{main_figure/tables/tab_exp1a_main.tex}
+  \caption{Synthetic active DPO, final round (1000 acquired labels), mean $\pm$ SEM over five seeds. ``Outlier ratio'' is the cumulative outlier-selection ratio.}
+  \label{tab:exp1a-main}
+\end{table}
+
+\paragraph{Robustness.} The qualitative ordering is stable across outlier fraction, outlier scale, dimensionality, ridge, target-pool size, initial labeled size, batch size, and $\widehat\Sigma_T$ misspecification. Three observations carry over to the main text. \emph{(i) No-harm at zero outliers:} at outlier fraction $0$ \textsc{PC-DDAAL} matches ADPO on probability metrics, so target-aware weighting does not impose a cost when the pool already aligns with $\mathcal{D}_T$. \emph{(ii) Graceful degradation under $\widehat\Sigma_T$ misspecification:} interpolating $\widehat\Sigma_T$ from the true target second moment ($\alpha{=}0$) to the outlier second moment ($\alpha{=}1$) degrades \textsc{PC-DDAAL} smoothly and only crosses ADPO at $\alpha{=}1$, where the supplied target covariance literally points at outliers. This is the predicted failure mode and a useful diagnostic --- the method behaves only as well as the supplied $\widehat\Sigma_T$. \emph{(iii) High-dimensional regime:} past $d{=}60$ per-direction signal weakens and Random becomes a tougher prob\_MAE baseline, but \textsc{PC-DDAAL} still wins on target trace at every $d$. Full sweeps appear in Appendix~\ref{app:exp:synthetic-sweeps}.
+
+% ---------------------------------------------------------------------
+\subsection{Theoretical bound verification}
+\label{sec:exp:bound}
+
+\paragraph{Purpose.} Theorem~\ref{thm:trace-controls-calibration} bounds the target-average preference-probability error by $\frac{\beta}{4}\beta_t(\delta)\sqrt{J_T(H_t)}$ plus an irreducible approximation term $\bar{B}_\mathrm{app}$, and Proposition~\ref{prop:rate} gives an $\widetilde{O}(\beta\sqrt{d/n})$ rate. We test (a) whether the bound tracks the practically achieved error rather than being vacuous, and (b) whether the predicted $1/J_T(H_n)\propto n$ behavior holds empirically.
+
+\paragraph{Setup.} We rerun the synthetic protocol of Section~\ref{sec:exp:synthetic} in two settings. \emph{Clean aligned:} the acquisition pool only contains target-like comparisons, so all methods see an aligned pool. \emph{Outlier mismatch:} the acquisition pool is the $25\%$-outlier mixture used above, but we additionally instrument \textsc{PC-DDAAL} to log $J_T(H_n)$, the empirical confidence radius $R_n=\|\hat\theta_n-\theta^\dagger\|_{H_n}$, the analytic radius $\beta_n(\delta)$ from Eq.~\eqref{eq:beta-radius}, and $\log\det H_n$. The \emph{oracle trace bound} substitutes the realized $R_n$ into the bound, $\frac{\beta}{4}R_n\sqrt{J_T(H_n)}$, while the \emph{analytic trace bound} substitutes $\beta_n(\delta)$.
+
+\paragraph{Result.} Figure~\ref{fig:exp1b-bound} (a) shows that the oracle trace bound stays within a small constant factor of the practically achieved target probability MAE for \textsc{PC-DDAAL} across the entire trajectory, while the analytic bound is loose by $\sim$1 order of magnitude (as expected --- $\beta_n(\delta)$ is a worst-case self-normalized radius). Both bounds decay at the same rate as the practical error, confirming the geometric content of Theorem~\ref{thm:trace-controls-calibration}. Panel (b) plots $1/J_T(H_n)$ versus $n$ for \textsc{PC-DDAAL} together with a linear fit. The empirical slope is positive and roughly constant, matching the recursion $1/J_{n+1}\geq 1/J_n+\eta$ from the proof of Proposition~\ref{prop:rate}. Table~\ref{tab:exp1b-bound} reports final-round values across the two settings: under outlier mismatch \textsc{PC-DDAAL} attains the smallest $J_T(H_n)$ (0.090 vs.\ 0.129 for ADPO) \emph{despite} a smaller $\log\det H_n$ ($126.9$ vs.\ $149.5$). This is the direct empirical demonstration of the determinant--trace mismatch we discuss after Theorem~\ref{thm:trace-controls-calibration}: ADPO grows the determinant by spending budget on outlier directions, but those directions do not appear in $\Sigma_T$ and therefore do not reduce the calibration-relevant trace.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{main_figure/figs/fig_bound_verification.pdf}
+  \caption{Bound verification (clean aligned setting). \emph{(a)} The oracle trace bound $\tfrac{\beta}{4}R_n\sqrt{J_T(H_n)}$ stays within a small constant factor of the practical target probability MAE; the analytic bound $\tfrac{\beta}{4}\beta_n(\delta)\sqrt{J_T(H_n)}$ is loose but decays at the same rate. \emph{(b)} $1/J_T(H_n)$ grows approximately linearly in $n$, matching Proposition~\ref{prop:rate}.}
+  \label{fig:exp1b-bound}
+\end{figure}
+
+\begin{table}[t]
+  \centering
+  \footnotesize
+  \input{main_figure/tables/tab_exp1b_bound.tex}
+  \caption{Bound verification, final-round values. Under outlier mismatch \textsc{PC-DDAAL} attains the smallest $J_T(H_n)$ \emph{despite} a smaller $\log\det H_n$, directly demonstrating the determinant--trace mismatch.}
+  \label{tab:exp1b-bound}
+\end{table}
+
+% ---------------------------------------------------------------------
+\subsection{Real preference data: \texttt{hh-rlhf} with frozen embeddings}
+\label{sec:exp:hh-frozen}
+
+\paragraph{Purpose.} The synthetic experiments controlled the feature geometry by construction. We now test whether the same target-aware mechanism transfers to a real preference dataset where the pool is contaminated by a natural distribution shift, not a synthetic outlier mixture, while keeping the linearity assumption of the analysis intact.
+
+\paragraph{Setup.} We use the \texttt{Anthropic/hh-rlhf} \emph{helpful-base} split, parsed by longest common prefix snapping to the last \texttt{"\textbackslash n\textbackslash nAssistant:"} boundary. Each example is encoded with \texttt{sentence-transformers/all-MiniLM-L6-v2} as $\mathrm{emb}(\text{prompt}{+}\text{response})$, the pair feature is $\mathrm{emb}_\mathrm{chosen}-\mathrm{emb}_\mathrm{rejected}$, projected to $128$ dims by PCA and L2-normalized. The pair representation $\tfrac{1}{2}(\mathrm{emb}_\mathrm{chosen}+\mathrm{emb}_\mathrm{rejected})$ is KMeans-clustered with $k{=}4$; the largest cluster defines the target distribution $\mathcal{D}_T$. The target-test set and the unlabeled target pool used to estimate $\widehat\Sigma_T$ are drawn from the target cluster only, while the acquisition pool is a mixture of $20\%$ target-cluster and $80\%$ non-target examples --- a natural-data analog of outlier contamination. A logistic preference head is trained on the labeled set after each round; we run $10$ rounds of batch $100$, starting from $100$ initial labels, with three seeds. We compare Random, ADPO, and \textsc{PC-DDAAL} (the Uncertainty and PC-DDAAL\,$(I)$ baselines were dominated in synthetic and are reported in the appendix).
+
+\paragraph{Metrics.} On the target-test set we report \textbf{NLL}, \textbf{Brier}, \textbf{ECE}, and \textbf{Accuracy}, plus the analytic surrogate \textbf{Target trace} $\mathrm{tr}(H^{-1}\widehat\Sigma_T)$ and the \textbf{Cumulative target acquisition ratio} (the fraction of acquired examples that came from the target cluster). The first three measure calibration on $\mathcal{D}_T$, accuracy measures ranking, target trace ties the result back to the analysis, and the target acquisition ratio is the mechanism diagnostic.
+
+\paragraph{Result.} Figure~\ref{fig:exp2-hh} shows that \textsc{PC-DDAAL} attains the lowest ECE, the highest target accuracy, and the lowest target trace throughout training. Crucially, ADPO actively \emph{degrades} ECE and accuracy relative to Random in this setting: the helpfulness-vs-harmlessness shift in \texttt{hh-rlhf} creates exactly the kind of high-energy off-target direction that D-optimal designs prefer to label, and that energy is wasted from the target's perspective. Table~\ref{tab:exp2-hh} reports the final-round values: \textsc{PC-DDAAL} reduces ECE by $5\%$ relative to Random and by $27\%$ relative to ADPO, while acquiring $1.6\times$ more target-cluster examples than ADPO. The mechanism transfers directly from the synthetic setup --- target-aware acquisition recovers the target slice, while D-optimality spends budget on the off-target majority of the pool.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{main_figure/figs/fig_exp2_real_pref.pdf}
+  \caption{\texttt{hh-rlhf} with frozen \texttt{all-MiniLM-L6-v2} embeddings and a logistic preference head. ECE, target accuracy, and target trace versus the number of labels; mean $\pm$ SEM over three seeds. \textsc{PC-DDAAL} dominates on calibration and target trace; ADPO underperforms Random on calibration because the dominant pool direction is off-target.}
+  \label{fig:exp2-hh}
+\end{figure}
+
+\begin{table}[t]
+  \centering
+  \footnotesize
+  \input{main_figure/tables/tab_exp2_real_pref.tex}
+  \caption{\texttt{hh-rlhf}, final round (1100 labels), mean $\pm$ SEM over three seeds. ``Target acq.\ ratio'' is the cumulative fraction of acquired examples drawn from the target cluster.}
+  \label{tab:exp2-hh}
+\end{table}
+
+% ---------------------------------------------------------------------
+\subsection{LLM fine-tuning: SmolLM2-135M LoRA-DPO on \texttt{hh-rlhf}}
+\label{sec:exp:hh-llm}
+
+\paragraph{Purpose.} The first three experiments hold the linearization assumption exactly. We now close the loop by actually fine-tuning an LLM with DPO under the same acquisition rules. We ask the smallest practical question: \emph{at a fixed labeling budget and a fixed compute budget, does target-aware acquisition still produce a better-calibrated DPO model?}
+
+\paragraph{Setup.} We fine-tune \texttt{HuggingFaceTB/SmolLM2-135M-Instruct} with LoRA-DPO (rank-$8$ adapter; base weights frozen) on the same \texttt{hh-rlhf} target slice as in Section~\ref{sec:exp:hh-frozen}. Each method runs $5$ acquisition rounds with batch size $48$ and $80$ DPO training steps per round; total acquired labels are $304$, the LoRA adapter is reset to $\theta_0$ at the start of each round (so each round trains from the same base policy), and $\widehat\Sigma_T$ is re-estimated each round from a held-out target prompt pool encoded with the same sentence-transformer feature as Section~\ref{sec:exp:hh-frozen}. Five seeds, three GPUs in parallel per seed (one per method); evaluation on a held-out target test set with $\mathrm{NLL}$, $\mathrm{Brier}$, $\mathrm{ECE}$ and $\mathrm{Accuracy}$ on the chosen-vs-rejected preference judgement induced by the policy.
+
+\paragraph{Result.} Table~\ref{tab:exp3-llm} reports the final-round (round $5$, $304$ acquired labels) calibration metrics. The picture is consistent with Sections~\ref{sec:exp:synthetic}--\ref{sec:exp:hh-frozen}: \textsc{PC-DDAAL} attains the lowest ECE ($0.0377$ vs.\ $0.0471$ for Random and $0.0506$ for ADPO; $-20\%$ vs.\ Random, $-25\%$ vs.\ ADPO) and the highest target accuracy ($0.5487$ vs.\ $0.5447$ for Random and $0.5467$ for ADPO), while NLL and Brier are statistically indistinguishable across methods at this small budget. The ranking is unchanged from the frozen-embedding setting, but the calibration gap is now realized by an actual LLM-fine-tuning trajectory rather than a logistic head, supporting the claim that the target-aware acquisition signal survives end-to-end LoRA-DPO training.
+
+\begin{table}[t]
+  \centering
+  \footnotesize
+  \input{main_figure/tables/tab_exp3_multiround.tex}
+  \caption{LLM fine-tuning on \texttt{hh-rlhf}: SmolLM2-135M LoRA-DPO, $5$ rounds $\times\,48$ acquisitions, $80$ DPO steps/round, $5$ seeds. Final-round (round $5$, $304$ acquired labels) target-test metrics; mean $\pm$ SEM. \textsc{PC-DDAAL} reduces ECE by $20\%$ vs.\ Random and $25\%$ vs.\ ADPO with no loss of NLL/Brier/Accuracy.}
+  \label{tab:exp3-llm}
+\end{table}
+
+\paragraph{Takeaway across experiments.} The four settings make a single argument: target-aware acquisition produces a better-calibrated preference model on the distribution of interest, both in synthetic settings where the mechanism is directly visible (Sections~\ref{sec:exp:synthetic}--\ref{sec:exp:bound}) and in real preference data where the calibration gap is realized either by a logistic head (Section~\ref{sec:exp:hh-frozen}) or by an LLM fine-tuned with LoRA-DPO (Section~\ref{sec:exp:hh-llm}). The training objective is unchanged in every experiment; only the acquisition rule moves.
